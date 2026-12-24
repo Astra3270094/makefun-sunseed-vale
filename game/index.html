@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sunseed Vale — Relight the Eight Lanterns</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 100%; height: 100%; overflow: hidden; background: #1a2b3c; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, sans-serif; color: #fff8ea; }
+  #scene { position: fixed; inset: 0; display: block; cursor: grab; }
+  #scene:active { cursor: grabbing; }
+  .panel {
+    background: linear-gradient(160deg, rgba(38,30,20,.82), rgba(24,20,16,.78));
+    border: 1px solid rgba(255,214,140,.45); border-radius: 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35), inset 0 1px 0 rgba(255,255,255,.08);
+    backdrop-filter: blur(3px);
+  }
+  #quest { position: fixed; top: 16px; left: 16px; padding: 12px 16px 11px; max-width: 360px; z-index: 5; }
+  #quest .game-title { font-family: Georgia, "Times New Roman", serif; font-size: 21px; letter-spacing: .04em; color: #ffe3a3; }
+  #quest .game-title span { color: #ffd166; }
+  #quest-name { margin-top: 5px; font-size: 15px; font-weight: 700; color: #fff3d6; }
+  #quest-name .pips { color: #ffca6a; letter-spacing: 2px; font-size: 13px; }
+  #quest-next { margin-top: 3px; font-size: 13.5px; color: #ffe9bd; }
+  #quest-next b { color: #ffd166; }
+  #quest-route { margin-top: 2px; font-size: 12.5px; color: #cfd8c9; }
+  #compass-wrap { position: fixed; top: 14px; left: 50%; transform: translateX(-50%); z-index: 5; padding: 4px 10px 2px; }
+  #compass { display: block; }
+  #minimap-wrap { position: fixed; top: 16px; right: 16px; z-index: 5; text-align: center; }
+  #minimap { display: block; border-radius: 50%; border: 3px solid rgba(255,214,140,.75);
+             box-shadow: 0 8px 28px rgba(0,0,0,.45); background: #79a86b; }
+  #minimap-label { margin-top: 5px; font-size: 12px; font-weight: 700; letter-spacing: .14em; color: #ffe9bd;
+                   text-shadow: 0 1px 4px rgba(0,0,0,.7); }
+  #status { position: fixed; left: 16px; bottom: 16px; z-index: 5; padding: 10px 14px; min-width: 218px; }
+  #status .row { display: flex; align-items: center; gap: 8px; font-size: 13px; margin: 3px 0; }
+  .bar { flex: 1; height: 9px; border-radius: 5px; background: rgba(255,255,255,.18); overflow: hidden; }
+  .bar > div { height: 100%; border-radius: 5px; transition: width .2s; }
+  #stamina-fill { background: linear-gradient(90deg, #7fd08a, #c9e88a); width: 100%; }
+  #lantern-fill { background: linear-gradient(90deg, #ff9d4d, #ffd166); width: 12%; }
+  #shards { color: #ffe3a3; font-weight: 700; }
+  #clock { color: #cfd8c9; }
+  #controls { position: fixed; right: 16px; bottom: 16px; z-index: 5; padding: 9px 13px; font-size: 12.5px;
+              line-height: 1.55; color: #e8e2cf; text-align: right; }
+  #controls b { color: #ffd166; font-weight: 700; }
+  #prompt { position: fixed; left: 50%; bottom: 118px; transform: translateX(-50%); z-index: 6;
+            padding: 8px 18px; font-size: 15px; font-weight: 700; color: #fff3d6; display: none; }
+  #prompt b { color: #ffd166; }
+  #toast { position: fixed; left: 50%; top: 18%; transform: translate(-50%,-50%); z-index: 7; text-align: center;
+           opacity: 0; transition: opacity .45s; pointer-events: none; }
+  #toast .big { font-family: Georgia, serif; font-size: 36px; color: #ffe9bd; letter-spacing: .03em;
+                text-shadow: 0 3px 18px rgba(0,0,0,.65), 0 0 42px rgba(255,180,80,.45); }
+  #toast .small { font-size: 16px; color: #fff3d6; text-shadow: 0 2px 10px rgba(0,0,0,.8); margin-top: 4px; }
+  #dialogue { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%); z-index: 8;
+              width: min(680px, 92vw); padding: 14px 20px 12px; display: none; }
+  #dialogue-name { font-family: Georgia, serif; font-size: 17px; color: #ffd166; }
+  #dialogue-text { font-size: 16px; line-height: 1.5; margin-top: 3px; color: #fff8ea; }
+  #dialogue-hint { font-size: 12px; color: #cfd8c9; margin-top: 6px; text-align: right; }
+  #map-overlay { position: fixed; inset: 0; z-index: 9; display: none; align-items: center; justify-content: center;
+                 background: rgba(16,20,26,.55); }
+  #map-card { display: flex; gap: 0; padding: 18px; max-width: 96vw; }
+  #bigmap { display: block; border-radius: 10px; border: 2px solid rgba(146,104,52,.8); }
+  #journal { width: 252px; padding: 4px 4px 4px 18px; }
+  #journal h2 { font-family: Georgia, serif; font-size: 21px; color: #ffe3a3; margin-bottom: 2px; }
+  #journal .sub { font-size: 12.5px; color: #cfd8c9; margin-bottom: 10px; }
+  #journal ul { list-style: none; font-size: 14px; line-height: 1.9; }
+  #journal li.done { color: #ffca6a; }
+  #journal li.todo { color: #e8e2cf; }
+  #journal .foot { margin-top: 12px; font-size: 12.5px; line-height: 1.6; color: #cfd8c9; }
+  #start { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center;
+           background: linear-gradient(to top, rgba(12,16,24,.72), rgba(12,16,24,0) 46%); }
+  #start-card { text-align: center; margin-bottom: 7vh; padding: 22px 44px 18px; }
+  #start-card h1 { font-family: Georgia, serif; font-size: 54px; letter-spacing: .05em; color: #ffe9bd;
+                   text-shadow: 0 4px 26px rgba(0,0,0,.6); }
+  #start-card h1 span { color: #ffd166; }
+  #start-card p { font-size: 16px; color: #fff3d6; margin-top: 6px; }
+  #start-card .keys { font-size: 13.5px; color: #cfd8c9; margin-top: 12px; line-height: 1.7; }
+  #start-card .keys b { color: #ffd166; }
+  #start-card .go { margin-top: 14px; font-size: 17px; font-weight: 800; color: #2a1f0e;
+                    background: linear-gradient(180deg, #ffd98a, #ffb84d); border: 0; border-radius: 999px;
+                    padding: 11px 34px; cursor: pointer; box-shadow: 0 6px 20px rgba(255,170,60,.4); }
+  #vignette { position: fixed; inset: 0; z-index: 3; pointer-events: none;
+              background: radial-gradient(ellipse at center, transparent 62%, rgba(10,14,20,.34) 100%); }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js" } }
+</script>
+</head>
+<body>
+<canvas id="scene"></canvas>
+<div id="vignette"></div>
+
+<div id="quest" class="panel">
+  <div class="game-title">SUNSEED <span>VALE</span></div>
+  <div id="quest-name">✦ Relight the Eight Lanterns <span class="pips" id="quest-pips"></span></div>
+  <div id="quest-next">Next lantern: <b>—</b></div>
+  <div id="quest-route">Follow the golden route on your map.</div>
+</div>
+
+<div id="compass-wrap" class="panel"><canvas id="compass" width="340" height="30"></canvas></div>
+
+<div id="minimap-wrap">
+  <canvas id="minimap" width="196" height="196"></canvas>
+  <div id="minimap-label">SUNSEED VALE · M FOR MAP</div>
+</div>
+
+<div id="status" class="panel">
+  <div class="row"><span>»</span><div class="bar"><div id="stamina-fill"></div></div></div>
+  <div class="row"><span>✦</span><div class="bar"><div id="lantern-fill"></div></div><span id="lantern-count">0/8</span></div>
+  <div class="row"><span id="shards">◆ 0 sun shards</span><span id="clock">☀ morning</span></div>
+</div>
+
+<div id="controls" class="panel">
+  <b>WASD</b> walk · <b>drag</b> look · <b>wheel</b> zoom<br>
+  <b>Shift</b> sprint · <b>Space</b> jump · <b>E</b> talk / light / ride<br>
+  <b>M</b> map &amp; journal · <b>T</b> time of day · <b>P</b> pause
+</div>
+
+<div id="prompt" class="panel"></div>
+<div id="toast"><div class="big"></div><div class="small"></div></div>
+
+<div id="dialogue" class="panel">
+  <div id="dialogue-name"></div>
+  <div id="dialogue-text"></div>
+  <div id="dialogue-hint">E / click to continue</div>
+</div>
+
+<div id="map-overlay">
+  <div id="map-card" class="panel">
+    <canvas id="bigmap" width="640" height="640"></canvas>
+    <div id="journal">
+      <h2>Vale Journal</h2>
+      <div class="sub">Eight lanterns keep the vale's roads safe after dark. Light them all before the festival.</div>
+      <ul id="journal-list"></ul>
+      <div class="foot" id="journal-foot"></div>
+    </div>
+  </div>
+</div>
+
+<div id="start">
+  <div id="start-card">
+    <h1>SUNSEED <span>VALE</span></h1>
+    <p>An open-world lantern-keeper's adventure — cross the vale on foot or by sail-cart,<br>
+       relight the eight lanterns, and bring the festival home.</p>
+    <div class="keys"><b>WASD</b> walk · <b>drag mouse</b> look · <b>E</b> talk, light &amp; ride · <b>M</b> map · <b>Shift</b> sprint</div>
+    <button class="go" id="start-button">▶ &nbsp;Begin the journey</button>
+  </div>
+</div>
+
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
